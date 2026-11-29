@@ -1,0 +1,11 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Enriched Business Contacts",
+  "properties": {
+    "contacts": {
+      "type": "string",
+      "title": "Enriched Contacts",
+      "template": "{{links.apiDefaultDatasetUrl}}/items?view=overview"
+    }
+  }
+}
