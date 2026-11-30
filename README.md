@@ -1,14 +1,29 @@
-# Website Contact & Social Links Enricher
+# Website Published Contacts Reader
 
-Turn lists of business websites into actionable B2B leads by automatically discovering public contact emails, phone numbers, and company social profiles.
+Reads emails, phone links and social links that a website publishes on its home, contact and about pages.
 
-## Why this Actor is essential
-- **The #1 Google Maps Scraper Companion:** Google Maps scrapers never yield business emails. Run this Actor directly after Google Maps to get valid emails for outbound sales.
-- **Deep Contact Page Crawl:** Automatically discovers `/contact`, `/about`, and `/support` subpages where hidden customer service emails live.
-- **Full Social Footprint:** Extracts company LinkedIn, Twitter/X, Instagram, Facebook, YouTube, and GitHub links.
-- **SSRF Protected:** Hardened against internal network scanning and malicious redirects.
+It returns what the source sends at the time of the run. If the source cannot be read, you get an error. No example data is substituted.
 
-## Pricing (Pay-Per-Event)
-- **$0.005** per `enriched-domain`.
-- **$0.00005** per `apify-actor-start`.
-- No monthly subscription required.
+## What you get
+
+One row per website: emails from mail links, structured company data and visible text; phone numbers from phone links; social media links; and the pages read.
+
+## Limits
+
+- Nothing is verified: an address may not work, and a social link may not belong to the company.
+- It reads at most the home page and two more pages, without running scripts.
+- It obeys the site's robots.txt.
+- Results can include personal data. You must have a lawful reason to use it and follow privacy and anti-spam laws. Do not send unwanted bulk messages.
+- Check each website's terms.
+
+## Input
+
+| Field | Meaning |
+|---|---|
+| `websiteUrls` | Website links or domains. |
+| `deepContactPageCrawl` | Also read up to two contact or about pages. |
+| `maxWebsites` | Most websites per run. |
+
+## Status
+
+Not yet published on Apify Store. No price is set.

@@ -1,7 +1,7 @@
 {
   "name": "website-contact-social-enricher",
   "version": "0.1.0",
-  "description": "Visits business websites to extract public emails, phone numbers, and social links (LinkedIn, X, Instagram, Facebook).",
+  "description": "Reads emails, phone links and social links that a website publishes on its home, contact and about pages.",
   "type": "module",
   "main": "src/main.js",
   "engines": {

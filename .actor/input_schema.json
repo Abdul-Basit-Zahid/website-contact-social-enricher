@@ -1,31 +1,39 @@
 {
-  "title": "Website Contact & Social Enricher Input",
-  "type": "object",
-  "schemaVersion": 1,
-  "properties": {
-    "websiteUrls": {
-      "title": "Target Website URLs or Domains",
-      "type": "array",
-      "description": "List of business website URLs or domains (e.g. from Google Maps scrape results, CRM lists, or Apollo).",
-      "editor": "json",
-      "default": ["https://stripe.com"],
-      "prefill": ["https://stripe.com", "https://zapier.com"]
+    "title": "Website Contact & Social Enricher Input",
+    "type": "object",
+    "schemaVersion": 1,
+    "properties": {
+        "websiteUrls": {
+            "title": "Target Website URLs or Domains",
+            "type": "array",
+            "description": "Website links or domains you have a lawful reason to check.",
+            "editor": "json",
+            "default": [
+                "https://stripe.com"
+            ],
+            "prefill": [
+                "https://stripe.com",
+                "https://zapier.com"
+            ]
+        },
+        "deepContactPageCrawl": {
+            "title": "Deep Contact Page Crawl",
+            "type": "boolean",
+            "description": "If on, also reads up to two contact or about pages linked from the home page.",
+            "default": true
+        },
+        "maxWebsites": {
+            "title": "Max Websites to Enrich",
+            "type": "integer",
+            "description": "Maximum number of websites to process in this run.",
+            "editor": "number",
+            "default": 50,
+            "minimum": 1,
+            "maximum": 500
+        }
     },
-    "deepContactPageCrawl": {
-      "title": "Deep Contact Page Crawl",
-      "type": "boolean",
-      "description": "If enabled, visits discovered /contact and /about pages to locate hidden emails and phone numbers.",
-      "default": true
-    },
-    "maxWebsites": {
-      "title": "Max Websites to Enrich",
-      "type": "integer",
-      "description": "Maximum number of websites to process in this run.",
-      "editor": "number",
-      "default": 50,
-      "minimum": 1,
-      "maximum": 500
-    }
-  },
-  "required": ["websiteUrls"]
+    "required": [
+        "websiteUrls"
+    ],
+    "description": "Reads emails, phone links and social links that a website publishes on its home, contact and about pages."
 }

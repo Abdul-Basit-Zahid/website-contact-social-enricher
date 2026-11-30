@@ -28,10 +28,8 @@ describe('Website Contact & Social Enricher Tests', () => {
   });
 
   it('should extract valid phone numbers', () => {
-    const text = 'Call our offices at +1 (555) 234-5678 or 800-555-0199 for inquiries.';
-    const phones = extractPhoneNumbers(text);
-    assert.ok(phones.length >= 1);
-    assert.ok(phones.some(p => p.includes('234') || p.includes('0199')));
+    const html = '<a href="tel:+1%20555%20234%205678">Call</a><script>var id = 1764561234;</script> order 800-555-0199';
+    assert.deepEqual(extractPhoneNumbers(html), ['+1 555 234 5678']);
   });
 
   it('should extract company social links', () => {
@@ -64,5 +62,24 @@ describe('Website Contact & Social Enricher Tests', () => {
     assert.ok(subpages.includes('https://acme.com/about-us'));
     assert.ok(subpages.includes('https://acme.com/contact'));
     assert.ok(!subpages.some(p => p.includes('external.com')));
+  });
+});
+
+describe('Email accuracy (cases found on real sites, 30 Nov 2026)', () => {
+  it('ignores demo text in scripts, escape leftovers, social handles and form samples', () => {
+    const html = `
+      <meta name="fediverse:creator" content="@django@fosstodon.org" />
+      <script>var t = {"email-address-us":"jane.diaz@stripe.com","err":"at \\u003cSalesEmail\\u003esales@acme.io\\u003c/SalesEmail"};</script>
+      <input placeholder="jane@acme.io"> <!-- old@acme.io -->
+      <p>Follow @team@mastodon.social or write to you@company.com</p>`;
+    assert.deepEqual(extractEmails(html), []);
+  });
+
+  it('keeps addresses from email links, structured data and visible text', () => {
+    const html = `
+      <a href="mailto:Hello@acme.io?subject=Hi">Email us</a>
+      <script type="application/ld+json">{"@type":"Organization","email":"press@acme.io"}</script>
+      <p>Support: support&#64;acme.io</p>`;
+    assert.deepEqual(extractEmails(html).sort(), ['hello@acme.io', 'press@acme.io', 'support@acme.io']);
   });
 });

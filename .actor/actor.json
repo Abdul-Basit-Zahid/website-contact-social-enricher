@@ -1,15 +1,15 @@
 {
-  "actorSpecification": 1,
-  "name": "website-contact-social-enricher",
-  "title": "Website Contact & Social Links Enricher",
-  "description": "Visits business websites to extract public emails, phone numbers, and social media profile links (LinkedIn, Twitter/X, Instagram, Facebook).",
-  "version": "0.1",
-  "meta": {
-    "templateId": "project_empty"
-  },
-  "dockerfile": "../Dockerfile",
-  "input": "./input_schema.json",
-  "minMemoryMbytes": 256,
-  "maxMemoryMbytes": 2048,
-  "output": "./output_schema.json"
+    "actorSpecification": 1,
+    "name": "website-contact-social-enricher",
+    "title": "Website Published Contacts Reader",
+    "description": "Reads emails, phone links and social links that a website publishes on its home, contact and about pages.",
+    "version": "0.1",
+    "meta": {
+        "templateId": "project_empty"
+    },
+    "dockerfile": "../Dockerfile",
+    "input": "./input_schema.json",
+    "minMemoryMbytes": 256,
+    "maxMemoryMbytes": 2048,
+    "output": "./output_schema.json"
 }

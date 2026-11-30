@@ -3,6 +3,8 @@
  * Visits business websites to extract public emails, phone numbers, and social links.
  */
 
+import { safeFetch } from './safe-http.js';
+
 const BLOCKED_DOMAINS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]', 'internal']);
 
 /**
@@ -33,14 +35,43 @@ export function isSafeUrl(rawUrl) {
  */
 export function extractEmails(content) {
   if (!content) return [];
-  const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-  const matches = content.match(EMAIL_REGEX) || [];
-  const invalidExts = /\.(png|jpg|jpeg|gif|svg|webp|css|js|woff|woff2|ttf|eot)$/i;
-  const spamKeywords = /(sentry|wixpress|example\.com|domain\.com|youremail|test@)/i;
+  const candidates = [];
+  const decode = (s) => s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&commat;/g, '@')
+    .replace(/&period;/g, '.');
 
-  const valid = matches
+  // 1. Email links.
+  for (const m of content.matchAll(/href\s*=\s*["']mailto:([^"'?#]+)/gi)) {
+    let value = decode(m[1]);
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      // keep as written
+    }
+    candidates.push(...value.split(','));
+  }
+  // 2. "email" fields in the structured company data (JSON-LD).
+  for (const block of content.matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    for (const m of block[1].matchAll(/"email"\s*:\s*"(?:mailto:)?([^"\\]+)"/gi)) candidates.push(m[1]);
+  }
+  // 3. Text a visitor can see. Scripts, styles, comments and tag attributes are left out,
+  //    because they hold demo text, form samples and code.
+  const visible = decode(content
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' '));
+  // The lookbehind skips social handles such as @name@server.
+  candidates.push(...(visible.match(/(?<![@a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || []));
+
+  const wholeEmail = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/;
+  const fileName = /\.(png|jpg|jpeg|gif|svg|webp|css|js|woff|woff2|ttf|eot)$/i;
+  const sample = /(sentry|wixpress|@example\.|@domain\.com|youremail|^test@|^you@|^name@|^email@|@yourcompany\.|@company\.com$)/i;
+
+  const valid = candidates
     .map((e) => e.toLowerCase().trim())
-    .filter((e) => !invalidExts.test(e) && !spamKeywords.test(e));
+    .filter((e) => wholeEmail.test(e) && !fileName.test(e) && !sample.test(e));
 
   return [...new Set(valid)];
 }
@@ -50,14 +81,20 @@ export function extractEmails(content) {
  */
 export function extractPhoneNumbers(content) {
   if (!content) return [];
-  const PHONE_REGEX = /(?:\+?(\d{1,3}))?[-. (]*(\d{3})[-. )]*(\d{3})[-. ]*(\d{4})/g;
-  const matches = content.match(PHONE_REGEX) || [];
-
-  const clean = matches
-    .map((p) => p.trim())
-    .filter((p) => p.length >= 10 && !p.startsWith('000') && !p.includes('123456789'));
-
-  return [...new Set(clean)].slice(0, 5);
+  const found = [];
+  // Only "tel:" links. Loose digit matching picks up IDs, prices and tracking numbers.
+  for (const m of content.matchAll(/href\s*=\s*["']tel:([^"'?#]+)/gi)) {
+    let value = m[1];
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      // keep as written
+    }
+    value = value.trim();
+    const digits = value.replace(/\D/g, '').length;
+    if (digits >= 7 && digits <= 15) found.push(value);
+  }
+  return [...new Set(found)].slice(0, 5);
 }
 
 /**
@@ -158,15 +195,16 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
   const phones = new Set();
   let socialLinks = {};
   const pagesVisited = [];
+  let loadProblem = null;
 
   try {
     // 1. Visit homepage
-    const homeResp = await fetch(origin, {
+    const homeResp = await safeFetch(origin, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (compatible; OpenWebCheck/2.0)',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
-      signal: AbortSignal.timeout(8000),
+      timeoutMs: 8000,
     });
 
     if (homeResp.ok) {
@@ -182,9 +220,9 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
         for (const subUrl of subpages.slice(0, 2)) {
           if (!isSafeUrl(subUrl)) continue;
           try {
-            const subResp = await fetch(subUrl, {
-              headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
-              signal: AbortSignal.timeout(6000),
+            const subResp = await safeFetch(subUrl, {
+              headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OpenWebCheck/2.0)' },
+              timeoutMs: 6000,
             });
             if (subResp.ok) {
               const subHtml = await subResp.text();
@@ -202,12 +240,16 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
         }
       }
     }
-  } catch {
-    // network or blocked fallback
+  } catch (err) {
+    loadProblem = err.message;
   }
 
   const emailList = Array.from(emails);
   const phoneList = Array.from(phones);
+
+  if (pagesVisited.length === 0) {
+    return { success: false, domain, websiteUrl: origin, error: `The website could not be loaded, so nothing was extracted.${loadProblem ? ` ${loadProblem}` : ''}` };
+  }
 
   return {
     success: true,
