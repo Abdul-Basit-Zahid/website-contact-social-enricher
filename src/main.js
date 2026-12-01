@@ -13,6 +13,7 @@ try {
     websiteUrls = ['https://stripe.com'],
     deepContactPageCrawl = true,
     maxWebsites = 50,
+    includePersonalEmails = false,
   } = input;
 
   const rawTargets = Array.isArray(websiteUrls) ? websiteUrls : [websiteUrls].filter(Boolean);
@@ -45,6 +46,7 @@ try {
 
     console.log(`\n[${i + 1}/${targets.length}] Enriching website: "${target}"...`);
     const result = await enrichWebsite(target, {
+      includePersonalEmails,
       deepContactPageCrawl,
     });
 

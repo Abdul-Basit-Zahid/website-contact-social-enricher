@@ -83,3 +83,35 @@ describe('Email accuracy (cases found on real sites, 30 Nov 2026)', () => {
     assert.deepEqual(extractEmails(html).sort(), ['hello@acme.io', 'press@acme.io', 'support@acme.io']);
   });
 });
+
+describe('social links and privacy', () => {
+  it('takes social links only from real links, not from code or comments', async () => {
+    const { extractSocialLinks } = await import('../src/enricher.js');
+    const page = '<style>/* https://github.com/somelib */</style><script>var a = "https://twitter.com/widgetmaker";</script><!-- <a href="https://instagram.com/old">x</a> -->'
+      + '<a href="https://github.com/acme">Code</a><p>https://facebook.com/typedtext</p>'
+      + '<script type="application/ld+json">{"sameAs":["https://www.linkedin.com/company/acme"]}</script>';
+    const found = extractSocialLinks(page);
+    assert.equal(found.github, 'https://github.com/acme');
+    assert.equal(found.linkedin, 'https://www.linkedin.com/company/acme');
+    assert.equal(found.twitter, null);
+    assert.equal(found.instagram, null);
+    assert.equal(found.facebook, null);
+  });
+  it('knows general mailboxes from people', async () => {
+    const { isGeneralAddress } = await import('../src/enricher.js');
+    for (const yes of ['info@a.org', 'sales-uk@a.org', 'support.eu@a.org', 'HELLO@a.org']) assert.equal(isGeneralAddress(yes), true, yes);
+    for (const no of ['jane@a.org', 'j.smith@a.org', 'infocus@a.org']) assert.equal(isGeneralAddress(no), false, no);
+  });
+  it('leaves named people out unless asked', async () => {
+    const { enrichWebsite } = await import('../src/enricher.js');
+    const fetchPage = async () => new Response('<a href="mailto:jane@acme.org">J</a><a href="mailto:info@acme.org">I</a><a href="https://linkedin.com/in/jane">L</a>', { headers: { 'content-type': 'text/html' } });
+    const safe = await enrichWebsite('https://example.org', { deepContactPageCrawl: false, fetchPage });
+    assert.deepEqual(safe.emails, ['info@acme.org']);
+    assert.equal(safe.primaryEmail, 'info@acme.org');
+    assert.equal(safe.personalEmailsLeftOut, 1);
+    assert.ok(!safe.socialLinks.linkedin);
+    const all = await enrichWebsite('https://example.org', { deepContactPageCrawl: false, includePersonalEmails: true, fetchPage });
+    assert.deepEqual(all.emails, ['info@acme.org', 'jane@acme.org']);
+    assert.equal(all.personalEmailsLeftOut, 0);
+  });
+});

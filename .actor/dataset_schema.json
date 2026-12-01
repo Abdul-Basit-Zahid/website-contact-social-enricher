@@ -1,0 +1,79 @@
+{
+    "actorSpecification": 1,
+    "fields": {},
+    "views": {
+        "overview": {
+            "title": "Contacts",
+            "transformation": {
+                "fields": [
+                    "domain",
+                    "websiteUrl",
+                    "primaryEmail",
+                    "emails",
+                    "personalEmailsLeftOut",
+                    "phoneNumbers",
+                    "socialLinks.linkedin",
+                    "socialLinks.twitter",
+                    "socialLinks.github",
+                    "socialLinks.instagram",
+                    "socialLinks.facebook",
+                    "socialLinks.youtube"
+                ],
+                "flatten": [
+                    "socialLinks"
+                ]
+            },
+            "display": {
+                "component": "table",
+                "properties": {
+                    "domain": {
+                        "label": "Website"
+                    },
+                    "websiteUrl": {
+                        "label": "Link",
+                        "format": "link"
+                    },
+                    "primaryEmail": {
+                        "label": "First email"
+                    },
+                    "emails": {
+                        "label": "Emails",
+                        "format": "array"
+                    },
+                    "personalEmailsLeftOut": {
+                        "label": "Other emails left out",
+                        "format": "number"
+                    },
+                    "phoneNumbers": {
+                        "label": "Phone numbers",
+                        "format": "array"
+                    },
+                    "socialLinks.linkedin": {
+                        "label": "LinkedIn",
+                        "format": "link"
+                    },
+                    "socialLinks.twitter": {
+                        "label": "X / Twitter",
+                        "format": "link"
+                    },
+                    "socialLinks.github": {
+                        "label": "GitHub",
+                        "format": "link"
+                    },
+                    "socialLinks.instagram": {
+                        "label": "Instagram",
+                        "format": "link"
+                    },
+                    "socialLinks.facebook": {
+                        "label": "Facebook",
+                        "format": "link"
+                    },
+                    "socialLinks.youtube": {
+                        "label": "YouTube",
+                        "format": "link"
+                    }
+                }
+            }
+        }
+    }
+}

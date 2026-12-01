@@ -97,6 +97,32 @@ export function extractPhoneNumbers(content) {
   return [...new Set(found)].slice(0, 5);
 }
 
+/** The addresses a page links to: <a>, <area> and <link rel="me"> links, and "sameAs" in its company data. */
+export function linkedAddresses(html) {
+  const page = String(html).replace(/<!--[\s\S]*?-->/g, ' ');
+  const found = [];
+  for (const block of page.matchAll(/<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    for (const same of block[1].matchAll(/"sameAs"\s*:\s*(\[[^\]]*\]|"[^"]*")/g)) {
+      for (const url of same[1].matchAll(/"([^"]+)"/g)) found.push(url[1].replace(/\\\//g, '/'));
+    }
+  }
+  const markup = page.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, ' ');
+  for (const tag of markup.matchAll(/<(a|area|link)\b[^>]*>/gi)) {
+    if (tag[1].toLowerCase() === 'link' && !/\brel\s*=\s*["']?me\b/i.test(tag[0])) continue;
+    const href = tag[0].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (href) found.push((href[1] ?? href[2] ?? href[3]).replace(/&amp;/g, '&'));
+  }
+  return found.join('\n');
+}
+
+const ROLE_NAMES = ['abuse', 'accounts', 'admin', 'billing', 'booking', 'bookings', 'business', 'campaigns', 'careers', 'compliance', 'contact', 'contactus', 'customercare', 'customerservice', 'donate', 'dpo', 'enquiries', 'enquiry', 'feedback', 'general', 'hello', 'help', 'hi', 'hr', 'info', 'inquiries', 'inquiry', 'investors', 'jobs', 'legal', 'licensing', 'mail', 'marketing', 'media', 'membership', 'newsletter', 'office', 'orders', 'partners', 'partnerships', 'press', 'privacy', 'recruiting', 'sales', 'security', 'service', 'services', 'shop', 'studio', 'support', 'team', 'webmaster'];
+
+/** True for a shared mailbox such as info@ or sales-uk@. A name that is not on the list counts as a person's. */
+export function isGeneralAddress(email) {
+  const local = String(email).split('@')[0].toLowerCase();
+  return ROLE_NAMES.includes(local) || ROLE_NAMES.includes(local.split(/[._+-]/)[0]);
+}
+
 /**
  * Extracts social media URLs from HTML
  */
@@ -110,6 +136,9 @@ export function extractSocialLinks(html) {
     github: null,
   };
   if (!html) return socials;
+  // Only addresses the site links to. Addresses in code, styles or comments (such as a licence note)
+  // belong to other people.
+  html = linkedAddresses(html);
 
   // LinkedIn
   const liMatch = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/(?:company|in)\/[a-zA-Z0-9_-]+/i);
@@ -174,7 +203,8 @@ export function findContactSubpages(html, origin) {
  * Enriches a website domain with contact and social information
  */
 export async function enrichWebsite(urlOrDomain, options = {}) {
-  const { deepContactPageCrawl = true } = options;
+  // fetchPage can be replaced by tests; real runs use the guarded downloader.
+  const { deepContactPageCrawl = true, includePersonalEmails = false, fetchPage = safeFetch } = options;
   let targetUrl = urlOrDomain.trim();
   if (!/^https?:\/\//i.test(targetUrl)) targetUrl = `https://${targetUrl}`;
 
@@ -199,12 +229,12 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
 
   try {
     // 1. Visit homepage
-    const homeResp = await safeFetch(origin, {
+    const homeResp = await fetchPage(origin, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; OpenWebCheck/2.0)',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
-      timeoutMs: 8000,
+      timeoutMs: 25000,
     });
 
     if (homeResp.ok) {
@@ -220,9 +250,9 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
         for (const subUrl of subpages.slice(0, 2)) {
           if (!isSafeUrl(subUrl)) continue;
           try {
-            const subResp = await safeFetch(subUrl, {
+            const subResp = await fetchPage(subUrl, {
               headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OpenWebCheck/2.0)' },
-              timeoutMs: 6000,
+              timeoutMs: 20000,
             });
             if (subResp.ok) {
               const subHtml = await subResp.text();
@@ -244,7 +274,12 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
     loadProblem = err.message;
   }
 
-  const emailList = Array.from(emails);
+  // Privacy by default: only shared mailboxes, and no personal profiles, unless the user asks for them.
+  const everyEmail = Array.from(emails);
+  const general = everyEmail.filter(isGeneralAddress);
+  const emailList = includePersonalEmails ? [...general, ...everyEmail.filter((e) => !isGeneralAddress(e))] : general;
+  const personalEmailsLeftOut = everyEmail.length - emailList.length;
+  if (!includePersonalEmails && /linkedin\.com\/in\//i.test(socialLinks.linkedin || '')) socialLinks.linkedin = null;
   const phoneList = Array.from(phones);
 
   if (pagesVisited.length === 0) {
@@ -257,6 +292,7 @@ export async function enrichWebsite(urlOrDomain, options = {}) {
     websiteUrl: origin,
     primaryEmail: emailList[0] || null,
     emails: emailList,
+    personalEmailsLeftOut,
     primaryPhone: phoneList[0] || null,
     phoneNumbers: phoneList,
     socialLinks,
