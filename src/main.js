@@ -32,7 +32,8 @@ try {
   const stateKey = 'STATE_PROCESSED_WEBSITES';
   const processedWebsites = new Set((await kvStore.getValue(stateKey)) || []);
 
-  let totalEnrichedPushed = 0;
+  // After a restart, sites finished earlier still count towards "maxWebsites".
+  let totalEnrichedPushed = processedWebsites.size;
 
   const failures = [];
 
